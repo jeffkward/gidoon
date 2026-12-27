@@ -52,6 +52,14 @@ cwd = "~/code/myproject"
 # reply. This is where a harness plugs in spend caps, quiet hours, etc. —
 # gidoon itself enforces nothing (the usage jsonl is a record, not a
 # gate). A hook that errors or times out fails OPEN.
+# Its environment says where the text came from, and the turn's own program
+# (claude_bin) gets the same variables:
+#   GIDOON_INSTANCE      this instance's name
+#   GIDOON_MESSAGE_ID    the Telegram message; for a tapped button, the
+#                        message the button sits under
+#   GIDOON_MESSAGE_DATE  when that message was sent (Unix seconds); absent
+#                        when unknown, 0 when Telegram can no longer show it
+#   GIDOON_TAPPED        1 for a tapped button, absent otherwise
 #pre_turn_hook = ""
 
 # Command run before EVERY turn to widen that one turn's tools; the inbound
@@ -99,12 +107,16 @@ cwd = "~/code/myproject"
 #turn = "allow"
 
 # Command run AFTER every completed turn, with a one-line JSON object on
-# stdin: {instance, prompt, reply, duration_ms, exit, session_id, usage}.
+# stdin: {instance, prompt, reply, duration_ms, exit, session_id, usage,
+# buttons_message_id}.
 # `usage` is the runtime's own token block, passed through untranslated so
 # a host can keep its own ledger without a mapping layer. For a host
 # project that records the conversation itself — a database, a web UI's
-# history, metrics. Output is IGNORED and failures are logged only: this
-# runs after the answer is already sent, and must never cost a reply.
+# history, metrics. `buttons_message_id` is the Telegram message carrying
+# the reply's buttons, or null when it has none; a later tap on one arrives
+# with that id as GIDOON_MESSAGE_ID. Output is IGNORED and failures are
+# logged only: this runs after the answer is already sent, and must never
+# cost a reply.
 # Pair it with log_token_usage = false so the turn is recorded once.
 #post_turn_hook = "~/myproject/bin/record-turn"
 
