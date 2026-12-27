@@ -97,6 +97,20 @@ class PostTurnHook(unittest.TestCase):
         self.assertNotIn("I-SHOULD-NOT-APPEAR",
                          " ".join(t for _, t in tg.sent))
 
+    def test_the_envelope_names_the_message_the_buttons_sit_under(self):
+        """A later tap names that message, so a host can tell which reply
+        it answers."""
+        reply = 'Ready?\n\n```choices\n["Yes", "No"]\n```'
+        tg = self.run_turn(f"cat > {self.sink}", reply=reply)
+        self.assertIsNotNone(tg.sent_markup[-1])
+        # FakeTg counts from 101; the reply is the last thing sent.
+        self.assertEqual(self.envelope()["buttons_message_id"],
+                         100 + len(tg.sent))
+
+    def test_a_reply_without_buttons_names_no_message(self):
+        self.run_turn(f"cat > {self.sink}")
+        self.assertIsNone(self.envelope()["buttons_message_id"])
+
     def test_no_hook_configured_is_fine(self):
         self.assertIsNone(helpers.write_config(self.dir)["post_turn_hook"])
 
@@ -126,9 +140,11 @@ class IncompleteTurns(unittest.TestCase):
         env = self.run_subtype("timeout")
         self.assertEqual(env["exit"], "timeout")
         self.assertEqual(env["prompt"], "hi")
+        self.assertIsNone(env["buttons_message_id"])
         self.assertEqual(env["usage"], {})   # nothing was generated
 
     def test_a_crashed_turn_is_still_recorded(self):
         env = self.run_subtype("crash")
         self.assertEqual(env["exit"], "crash")
         self.assertEqual(env["prompt"], "hi")
+        self.assertIsNone(env["buttons_message_id"])

@@ -353,14 +353,18 @@ def send_long(tg, chat_id, text, silent=False):
     """Split the Markdown first (between paragraphs, never mid-fence),
     then let each part be rendered on its way out — every part fits
     TG_MAX both as Markdown and as the HTML it becomes, so neither the
-    formatted send nor its plain fallback can overflow."""
+    formatted send nor its plain fallback can overflow.
+
+    Returns the Telegram message id of the part that carried the buttons
+    (what a tap on them will name), or None when there were none."""
     text, keyboard = core.telegram_choices(text or "")
     parts = core.split_markdown(text or "(empty reply)", TG_MAX)
     for i, part in enumerate(parts):
         # The buttons ride on the last part: under the question they answer.
-        tg.send(chat_id, part,
-                markup=keyboard if i == len(parts) - 1 else None,
-                silent=silent)
+        sent = tg.send(chat_id, part,
+                       markup=keyboard if i == len(parts) - 1 else None,
+                       silent=silent)
+    return sent.get("message_id") if keyboard else None
 
 
 class Daemon:
@@ -562,7 +566,8 @@ class Daemon:
         return True, self.run_command_hook(
             name, stripped[1 + len(name):].strip())
 
-    def post_turn(self, prompt, reply, duration_ms, exit_label, usage):
+    def post_turn(self, prompt, reply, duration_ms, exit_label, usage,
+                  buttons_message_id=None):
         """Hand the completed turn to the host project, which usually
         keeps its own record of the conversation (a database behind a web
         UI, metrics, a token ledger).
@@ -575,7 +580,11 @@ class Daemon:
 
         `usage` is the runtime's own block, passed through untranslated so
         the host can account for tokens without a mapping layer in
-        between. Mapping layers are how a ledger silently reads zero."""
+        between. Mapping layers are how a ledger silently reads zero.
+
+        `buttons_message_id` is the sent message that carries the reply's
+        buttons, or null: a later tap arrives with the same id
+        (GIDOON_MESSAGE_ID), so the host can tell which reply it answers."""
         hook = self.cfg.get("post_turn_hook")
         if not hook:
             return
@@ -587,6 +596,7 @@ class Daemon:
             "exit": exit_label,
             "session_id": self.state.get("session_id"),
             "usage": usage or {},
+            "buttons_message_id": buttons_message_id,
         }, ensure_ascii=False)
         try:
             proc = subprocess.run(hook, shell=True, input=envelope,
@@ -966,13 +976,14 @@ class Daemon:
         flush_status(turn.render())
 
         final_text = result.get("result") or ""
-        send_long(tg, chat_id, final_text)
+        buttons_id = send_long(tg, chat_id, final_text)
         self.log(f"turn done ({duration_ms}ms, {len(final_text)} chars out)")
         # Last, deliberately: the answer is already out the door, so a
         # slow or broken host hook cannot delay or cost it.
         self.post_turn(text, final_text, duration_ms,
                        0 if not result.get("is_error") else 1,
-                       result.get("usage") or {})
+                       result.get("usage") or {},
+                       buttons_message_id=buttons_id)
 
     # ── the poll loop ───────────────────────────────────────────────────
 

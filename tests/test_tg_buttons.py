@@ -87,6 +87,16 @@ class SendLong(unittest.TestCase):
         D.send_long(fake, 42, "just words")
         self.assertEqual(fake.sent_markup, [None])
 
+    def test_it_returns_the_id_of_the_part_with_the_keyboard(self):
+        fake = helpers.FakeTg()
+        long = "\n\n".join("para %d " % i + "word " * 150 for i in range(12))
+        got = D.send_long(fake, 42, long + "\n\n" + CHOICES)
+        self.assertGreater(len(fake.sent), 1)
+        self.assertEqual(got, 100 + len(fake.sent))   # FakeTg counts from 101
+
+    def test_it_returns_none_when_no_part_had_a_keyboard(self):
+        self.assertIsNone(D.send_long(helpers.FakeTg(), 42, "just words"))
+
 
 def tap(data, chat_id=CHAT_ID, message_id=55, cb_id="cb1"):
     return {"update_id": 900, "callback_query": {
