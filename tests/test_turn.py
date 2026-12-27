@@ -22,6 +22,9 @@ if prompt == "noresult":
 if prompt == "resumefail":
     sys.stderr.write("No conversation found with session ID: xyz\\n")
     sys.exit(1)
+if prompt == "origin":
+    import os
+    prompt = os.environ.get("GIDOON_MESSAGE_ID", "none")
 print(json.dumps({"type": "assistant", "message": {"content": [
     {"type": "tool_use", "name": "Bash", "input": {}}]}}), flush=True)
 print(json.dumps({"type": "result", "result": "echo:" + prompt,
@@ -100,10 +103,10 @@ class StreamClaude(unittest.TestCase):
         os.chmod(self.stub, os.stat(self.stub).st_mode | stat.S_IEXEC)
         self.events = []
 
-    def run_turn(self, prompt, session_id=None, timeout_secs=15):
+    def run_turn(self, prompt, session_id=None, timeout_secs=15, **kw):
         return core.stream_claude(
             prompt, session_id, self.events.append, cwd=self.tmp.name,
-            timeout_secs=timeout_secs, claude_bin=self.stub)
+            timeout_secs=timeout_secs, claude_bin=self.stub, **kw)
 
     def test_normal_turn_returns_result_and_dispatches_events(self):
         result = self.run_turn("hello")
@@ -118,6 +121,14 @@ class StreamClaude(unittest.TestCase):
         # parsed as a CLI flag — proven by it round-tripping through stdin.
         result = self.run_turn("--dangerously-do-things")
         self.assertEqual(result.get("result"), "echo:--dangerously-do-things")
+
+    def test_extra_env_reaches_the_program(self):
+        result = self.run_turn("origin",
+                               extra_env={"GIDOON_MESSAGE_ID": "31"})
+        self.assertEqual(result.get("result"), "echo:31")
+
+    def test_without_extra_env_the_program_sees_none(self):
+        self.assertEqual(self.run_turn("origin").get("result"), "echo:none")
 
     def test_resume_failed_marker(self):
         result = self.run_turn("resumefail", session_id="dead-session")

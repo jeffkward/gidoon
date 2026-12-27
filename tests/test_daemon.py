@@ -200,6 +200,32 @@ class TurnFlow(DaemonCase):
         self.assertEqual(daemon.state["session_id"], "sess-9")
         self.assertIn("the answer", [t for _, t in tg.sent])
 
+    def test_the_turns_program_learns_the_origin_on_the_retry_too(self):
+        """A real program, twice: the resume fails, the fresh run answers."""
+        seen = os.path.join(self.dir, "seen")
+        stub = os.path.join(self.dir, "stub")
+        with open(stub, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\n"
+                    f"env | grep ^GIDOON_ | sort | tr '\\n' ' ' >> {seen}\n"
+                    f"echo >> {seen}\n"
+                    'case "$*" in *--resume*)\n'
+                    "  echo 'No conversation found' >&2; exit 1;;\n"
+                    "esac\n"
+                    """echo '{"type": "result", "result": "ran"}'\n""")
+        os.chmod(stub, 0o755)
+        daemon, tg = self.make(claude_bin=f'"{stub}"')
+        daemon.state["session_id"] = "dead"
+        daemon.save_state()
+        daemon.handle_message(dict(helpers.text_msg("Yes", message_id=55),
+                                   date=1700000000, tapped=True))
+        self.assertIn("ran", [t for _, t in tg.sent])
+        with open(seen, encoding="utf-8") as f:
+            runs = [line.split() for line in f]
+        self.assertEqual(runs, [["GIDOON_INSTANCE=testbot",
+                                 "GIDOON_MESSAGE_DATE=1700000000",
+                                 "GIDOON_MESSAGE_ID=55",
+                                 "GIDOON_TAPPED=1"]] * 2)
+
     def test_timeout_reports_and_receipts(self):
         daemon, tg = self.make(timeout_secs="120")
         with mock.patch.object(core, "stream_claude",

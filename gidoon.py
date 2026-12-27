@@ -599,14 +599,18 @@ def build_cmd(claude_bin, session_id=None, permission_mode=None,
 def stream_claude(prompt, session_id, on_event, cwd,
                   timeout_secs=DEFAULT_TIMEOUT_SECS, log=None,
                   claude_bin=None, permission_mode=None, allowed_tools=None,
-                  model=None, system_prompt=None, setting_sources=None):
+                  model=None, system_prompt=None, setting_sources=None,
+                  extra_env=None):
     """Run one claude turn; dispatch parsed events; return the result event
     (or {'subtype': 'timeout'} / {'subtype': 'crash'} /
     {'subtype': 'resume_failed'} markers).
 
     The prompt is delivered over stdin — never as an argv positional — so
     an untrusted message that happens to start with '-' can't be parsed
-    as a CLI flag by the claude binary."""
+    as a CLI flag by the claude binary.
+
+    `extra_env` is added to the program's environment: what a program
+    standing in for claude may want to know about this one turn."""
     log = log or (lambda line: None)
     claude_bin = claude_bin or os.path.expanduser(DEFAULT_CLAUDE_BIN)
     cmd = build_cmd(claude_bin, session_id=session_id,
@@ -619,7 +623,8 @@ def stream_claude(prompt, session_id, on_event, cwd,
     # so the result line can sit in Python's buffer while select() waits on
     # an fd that will never signal again. Raw reads mean select and the
     # data can never disagree.
-    proc = subprocess.Popen(cmd, cwd=cwd, env=build_env(),
+    proc = subprocess.Popen(cmd, cwd=cwd,
+                            env={**build_env(), **(extra_env or {})},
                             stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=True)
