@@ -118,6 +118,40 @@ class CommandHooks(unittest.TestCase):
         self.assertEqual(seen["prompt"], "/capacity please")
 
 
+class Origin(unittest.TestCase):
+    """A command can wait in the queue like any message, so its hook learns
+    which message it is and when it was sent, as the pre-turn hook does."""
+
+    def seen_by_hook(self, **fields):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cfg = helpers.write_config(
+            tmp.name, command_hooks='{ who = { command = '
+            '"env | grep ^GIDOON_ | sort; cat", description = "origin" } }')
+        tg = helpers.FakeTg()
+        daemon = helpers.make_daemon(cfg, tg)
+        daemon.handle_message(
+            dict(helpers.text_msg("/who me", message_id=31), **fields))
+        (_, reply), = tg.sent
+        return reply.splitlines()
+
+    def test_a_typed_command(self):
+        self.assertEqual(self.seen_by_hook(date=1700000000), [
+            "GIDOON_INSTANCE=testbot",
+            "GIDOON_MESSAGE_DATE=1700000000",
+            "GIDOON_MESSAGE_ID=31",
+            "me"])                       # stdin is still the arguments alone
+
+    def test_an_unknown_date_is_left_out(self):
+        self.assertEqual(self.seen_by_hook(), [
+            "GIDOON_INSTANCE=testbot", "GIDOON_MESSAGE_ID=31", "me"])
+
+    def test_a_tapped_command_with_a_zero_date(self):
+        self.assertEqual(self.seen_by_hook(date=0, tapped=True), [
+            "GIDOON_INSTANCE=testbot", "GIDOON_MESSAGE_DATE=0",
+            "GIDOON_MESSAGE_ID=31", "GIDOON_TAPPED=1", "me"])
+
+
 class BuiltInsWin(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

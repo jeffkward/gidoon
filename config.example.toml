@@ -52,8 +52,8 @@ cwd = "~/code/myproject"
 # reply. This is where a harness plugs in spend caps, quiet hours, etc. —
 # gidoon itself enforces nothing (the usage jsonl is a record, not a
 # gate). A hook that errors or times out fails OPEN.
-# Its environment says where the text came from, and the turn's own program
-# (claude_bin) gets the same variables:
+# Its environment says where the text came from; the command hooks below and
+# the turn's own program (claude_bin) get the same variables:
 #   GIDOON_INSTANCE      this instance's name
 #   GIDOON_MESSAGE_ID    the Telegram message; for a tapped button, the
 #                        message the button sits under
@@ -82,6 +82,8 @@ cwd = "~/code/myproject"
 # $1; the hook's stdout becomes the reply (print nothing for a deliberately
 # silent command). Names are registered in Telegram's "/" menu and listed
 # by /help. /clear, /help and /start are built in and cannot be overridden.
+# The environment names the message and when it was sent, with the same
+# GIDOON_* variables as pre_turn_hook above.
 #
 # `timeout` is per hook and matters: the default (30s) suits reading a
 # number off disk, and would SIGKILL anything that runs a model. Give a

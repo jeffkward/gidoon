@@ -110,10 +110,10 @@ Standalone, gidoon needs none of this — it keeps its own books and answers on 
 | Key | What the host gets |
 |---|---|
 | `turn_lock` | Serializes turns with the host's own, so two `claude -p --resume` processes never run on one session and corrupt it. Both sides use the same path and the same rule. |
-| `pre_turn_hook` | The inbound text on stdin before every turn; a nonzero exit declines it. The environment says which message it is: `GIDOON_INSTANCE`, `GIDOON_MESSAGE_ID`, `GIDOON_MESSAGE_DATE` (Unix seconds, absent when unknown) and, for a tapped button, `GIDOON_TAPPED=1`, with the id and date of the message the button sits under. The turn's own program gets the same variables. |
+| `pre_turn_hook` | The inbound text on stdin before every turn; a nonzero exit declines it. The environment says which message it is: `GIDOON_INSTANCE`, `GIDOON_MESSAGE_ID`, `GIDOON_MESSAGE_DATE` (Unix seconds, absent when unknown) and, for a tapped button, `GIDOON_TAPPED=1`, with the id and date of the message the button sits under. Command hooks and the turn's own program get the same variables. |
 | `post_turn_hook` | Each completed turn as JSON on stdin — prompt, reply, duration, and the runtime's own token block passed through untranslated, so the host can keep a ledger with no mapping layer to rot. `buttons_message_id` is the message that carries the reply's buttons, or null; a tap on one arrives with that id. |
 | `reset_hook` | Fires when context is cleared. The host's record of the conversation outlives the session, so without this it holds messages the model no longer remembers and nothing says so. |
-| `command_hooks` | The host defines its own slash commands, descriptions and all; they appear in Telegram's menu and in `/help` with no gidoon code involved. With `turn = "allow"`, a hook can hand back a prompt to run as an ordinary turn instead of replying. |
+| `command_hooks` | The host defines its own slash commands, descriptions and all; they appear in Telegram's menu and in `/help` with no gidoon code involved. With `turn = "allow"`, a hook can hand back a prompt to run as an ordinary turn instead of replying. Each gets the same `GIDOON_*` variables as `pre_turn_hook`. |
 | `media_dir` | Where inbound images are saved. gidoon never deletes them, so a host that keeps a chat record points this inside itself and ages images out with the messages they came with. |
 | `log_token_usage` | Set false when the host records turns itself, so the same turn doesn't land in two ledgers and leave one to rot. |
 
