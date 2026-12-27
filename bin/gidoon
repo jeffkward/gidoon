@@ -650,13 +650,28 @@ class Daemon:
 
     # ── pre-turn hook ───────────────────────────────────────────────────
 
-    def pre_turn_decline(self, text):
+    def _origin(self, msg):
+        """Where this turn's text came from, as environment variables for
+        the pre_turn_hook and the turn's own program. For a tap, the
+        message is the one the button sits under: a tap carries no id or
+        date of its own. A date of 0 is Telegram's own answer for a message
+        it can no longer show, so it is passed on, not dropped."""
+        origin = {"GIDOON_INSTANCE": self.cfg["name"]}
+        if msg.get("message_id") is not None:
+            origin["GIDOON_MESSAGE_ID"] = str(msg["message_id"])
+        if msg.get("date") is not None:
+            origin["GIDOON_MESSAGE_DATE"] = str(msg["date"])
+        if msg.get("tapped"):
+            origin["GIDOON_TAPPED"] = "1"
+        return origin
+
+    def pre_turn_decline(self, text, origin=None):
         """Run the configured pre_turn_hook (the inbound text on its
-        stdin). Nonzero exit → the turn is DECLINED and the hook's stdout
-        becomes the reply. This is where a harness (a brain) plugs in
-        spend caps etc. — gidoon itself enforces nothing. A hook that
-        errors or times out FAILS OPEN (the turn runs) so a wedged hook
-        can't silence the mouth."""
+        stdin, `origin` in its environment). Nonzero exit → the turn is
+        DECLINED and the hook's stdout becomes the reply. This is where a
+        harness (a brain) plugs in spend caps etc. — gidoon itself enforces
+        nothing. A hook that errors or times out FAILS OPEN (the turn runs)
+        so a wedged hook can't silence the mouth."""
         hook = self.cfg.get("pre_turn_hook")
         if not hook:
             return None
@@ -664,7 +679,7 @@ class Daemon:
             proc = subprocess.run(hook, shell=True, input=text,
                                   capture_output=True, text=True,
                                   timeout=core.DEFAULT_HOOK_TIMEOUT_SECS,
-                                  env=core.build_env())
+                                  env={**core.build_env(), **(origin or {})})
         except (subprocess.TimeoutExpired, OSError) as exc:
             self.log(f"pre_turn_hook failed open ({type(exc).__name__})")
             return None
@@ -854,7 +869,8 @@ class Daemon:
             except (TgError, KeyError):
                 pass
 
-        declined = self.pre_turn_decline(text)
+        origin = self._origin(msg)
+        declined = self.pre_turn_decline(text, origin)
         if declined is not None:
             send_long(tg, chat_id, declined)
             return
@@ -1081,6 +1097,7 @@ class Daemon:
             self.log(f"tap: marking the choice failed ({exc.code})")
         try:
             self.handle_message({"message_id": key, "text": words,
+                                 "date": message.get("date"),
                                  "chat": {"id": self.chat_id},
                                  "tapped": True})
         except Exception as exc:  # poison-message guard, as for messages

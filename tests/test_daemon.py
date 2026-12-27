@@ -113,6 +113,35 @@ class PreTurnHook(DaemonCase):
         self.assertIn("ran", [t for _, t in tg.sent])
 
 
+    def origin_seen_by_hook(self, msg):
+        """The GIDOON_* variables the hook ran with, and its stdin."""
+        path = self.hook_script("env | grep ^GIDOON_ | sort\ncat\nexit 1\n")
+        daemon, tg = self.make(pre_turn_hook=f'"{path}"')
+        daemon.handle_message(msg)
+        (_, reply), = tg.sent
+        return reply.splitlines()
+
+    def test_hook_learns_which_message_and_when_it_was_sent(self):
+        msg = dict(helpers.text_msg("hello", message_id=31), date=1700000000)
+        self.assertEqual(self.origin_seen_by_hook(msg), [
+            "GIDOON_INSTANCE=testbot",
+            "GIDOON_MESSAGE_DATE=1700000000",
+            "GIDOON_MESSAGE_ID=31",
+            "hello"])                    # stdin is still the text alone
+
+    def test_an_unknown_date_is_left_out(self):
+        self.assertEqual(
+            self.origin_seen_by_hook(helpers.text_msg("hi", message_id=31)),
+            ["GIDOON_INSTANCE=testbot", "GIDOON_MESSAGE_ID=31", "hi"])
+
+    def test_the_daemons_own_environment_never_poses_as_the_message(self):
+        with mock.patch.dict(os.environ, {"GIDOON_TAPPED": "1",
+                                          "GIDOON_MESSAGE_DATE": "5"}):
+            self.assertEqual(
+                self.origin_seen_by_hook(helpers.text_msg("hi")),
+                ["GIDOON_INSTANCE=testbot", "GIDOON_MESSAGE_ID=1", "hi"])
+
+
 class TurnFlow(DaemonCase):
     GOOD = {"type": "result", "result": "the answer",
             "session_id": "sess-9", "num_turns": 2,

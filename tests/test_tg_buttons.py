@@ -162,6 +162,39 @@ class Taps(unittest.TestCase):
         self.assertEqual(self.d.state["offset"], 901)
 
 
+class TapOrigin(unittest.TestCase):
+    """The pre-turn hook learns which message a tap answers."""
+
+    def seen_by_hook(self, **message):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        fake = helpers.FakeTg()
+        d = helpers.make_daemon(helpers.write_config(
+            tmp.name,
+            pre_turn_hook='"env | grep ^GIDOON_ | sort; cat; exit 1"'), fake)
+        update = tap("c:Save And Send")
+        update["callback_query"]["message"].update(message)
+        d.handle_update(update)
+        (_, reply), = fake.sent
+        return reply.splitlines()
+
+    def test_a_tap_names_the_message_its_button_sits_under(self):
+        self.assertEqual(self.seen_by_hook(date=1700000000), [
+            "GIDOON_INSTANCE=testbot",
+            "GIDOON_MESSAGE_DATE=1700000000",
+            "GIDOON_MESSAGE_ID=55",
+            "GIDOON_TAPPED=1",
+            "Save And Send"])
+
+    def test_a_message_telegram_can_no_longer_show_keeps_its_zero(self):
+        self.assertIn("GIDOON_MESSAGE_DATE=0", self.seen_by_hook(date=0))
+
+    def test_a_tap_without_a_date_leaves_it_out(self):
+        self.assertEqual(self.seen_by_hook(), [
+            "GIDOON_INSTANCE=testbot", "GIDOON_MESSAGE_ID=55",
+            "GIDOON_TAPPED=1", "Save And Send"])
+
+
 class TappedTurn(unittest.TestCase):
     def test_a_tapped_turn_puts_no_reaction_on_the_bots_message(self):
         tmp = tempfile.TemporaryDirectory()
