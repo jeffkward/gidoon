@@ -346,6 +346,9 @@ _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?=\S)(.+?)(?<=\S)(?<!`)\1(?!`)")
 _LINK = re.compile(r"\[([^\]\n]+)\]\(((?:https?|tg)://[^\s)]+)\)")
+# `[label](/path)`: a page of the sender's own site, with no host a chat app
+# could open. Shown as its label. `//host/…` is another site and stays as it is.
+_LOCAL_LINK = re.compile(r"\[([^\]\n]+)\]\(/(?!/)[^\s)]*\)")
 _BARE_URL = re.compile(r"(?:https?|tg)://[^\s<>]+")
 _STRIKE = re.compile(r"~~(?=\S)(.+?)(?<=\S)~~")
 # A closing marker followed by `.word` is a file name (`__init__.py`).
@@ -383,6 +386,7 @@ def _inline(text, bold=True):
         href = _esc(m.group(2)).replace('"', "&quot;")
         return slot(f'<a href="{href}">{_esc(m.group(1))}</a>')
     text = _LINK.sub(link, text)
+    text = _LOCAL_LINK.sub(lambda m: m.group(1), text)
     text = _BARE_URL.sub(lambda m: slot(_esc(m.group(0))), text)
     text = _esc(text)
 

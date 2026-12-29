@@ -141,6 +141,18 @@ class Links(Base):
         self.conv("[x](javascript:alert(1))", "[x](javascript:alert(1))")
         self.conv("[x](../people/a.md)", "[x](../people/a.md)")
 
+    def test_a_link_with_no_host_shows_its_label(self):
+        # `/a/b` is a page of whatever site sent the text: nothing a chat
+        # app can open, so the label alone is shown
+        self.conv("See [What a Thing Is](/help/things/what-a-thing-is).",
+                  "See What a Thing Is.")
+        self.conv("[a < b](/x?y=1#z) and **[Bold](/y)**",
+                  "a &lt; b and <b>Bold</b>")
+
+    def test_a_link_with_no_host_in_code_stays_literal(self):
+        self.conv("`[x](/y)`", "<code>[x](/y)</code>")
+        self.conv("[x](//evil.example/a)", "[x](//evil.example/a)")
+
     def test_bare_url_underscores_are_not_italic(self):
         self.conv("go to https://x.com/_private_/a_b",
                   "go to https://x.com/_private_/a_b")
